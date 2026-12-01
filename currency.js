@@ -55,7 +55,7 @@
     try { fmt = new Intl.NumberFormat(loc + '-u-nu-latn', { style: 'currency', currency: cur, maximumFractionDigits: 0, minimumFractionDigits: 0 }); }
     catch (e) { fmt = new Intl.NumberFormat('en', { style: 'currency', currency: cur, maximumFractionDigits: 0, minimumFractionDigits: 0 }); }
     var conv = function (t) { return cur === 'EUR' ? t : t.replace(/€\s?(\d+(?:[.,]\d+)?)/g, function (_, n) { return fmt.format(Math.round(parseFloat(n.replace(',', '.')) * rate)); }); };
-    sec.querySelectorAll('.price b, .price .founder, .center .fnote').forEach(function (b) {   /* always convert from the original euro text */
+    sec.querySelectorAll('.price b').forEach(function (b) {   /* always convert from the original euro text */
       if (b.dataset.eur == null) { b.dataset.eur = b.textContent; if (b.dataset.m) b.dataset.eurM = b.dataset.m; if (b.dataset.y) b.dataset.eurY = b.dataset.y; }
       if (b.dataset.eurM) b.dataset.m = conv(b.dataset.eurM);
       if (b.dataset.eurY) b.dataset.y = conv(b.dataset.eurY);
