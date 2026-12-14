@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-P7f0ONNjpl8YBLHyX5D2gdEKPta1WoyQ0n1Nn/NiAtQ='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https://jwpikfywijqdjfozzmpl.supabase.co; connect-src 'self' https://jwpikfywijqdjfozzmpl.supabase.co wss://jwpikfywijqdjfozzmpl.supabase.co; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-znkMkM36fBucuLOrz87VvyCQd15EtypVjI1JnYlr72o='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https://jwpikfywijqdjfozzmpl.supabase.co; connect-src 'self' https://jwpikfywijqdjfozzmpl.supabase.co wss://jwpikfywijqdjfozzmpl.supabase.co; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <script src="frame-guard.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -156,6 +156,9 @@ main.loading .grid{opacity:.55;transition:opacity .2s ease}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:4px 0 12px}
 .facts div{font-size:12.5px;color:var(--muted)}
 .facts b{display:block;font-size:16px;color:var(--ink);font-weight:700}
+.facts button.fact{all:unset;cursor:pointer;font-size:12.5px;color:var(--muted);border-radius:6px}.facts button.fact:hover{color:var(--ink)}.facts button.fact:hover b{text-decoration:underline}.facts button.fact:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#accConf .n{font-weight:500;opacity:.65;margin-left:2px;font-variant-numeric:tabular-nums}
+tr.unconf td{background:color-mix(in srgb,var(--warning) 7%,transparent)}
 .errs{list-style:none;margin:0;padding:0;font-size:12.5px;max-height:180px;overflow:auto;border-top:1px solid var(--grid)}
 .errs li{padding:7px 0;border-bottom:1px solid var(--grid);display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px}
 .errs time{color:var(--muted);white-space:nowrap}
@@ -295,8 +298,8 @@ table.acc td.r,table.acc th.r{text-align:right}
       </section>
 
       <section class="card" aria-label="Accounts">
-        <div class="acct-h"><h2>Accounts</h2><input class="search" id="q" type="search" placeholder="Search by name or email" aria-label="Search accounts by name or email"><span class="sp"></span><span class="note" id="accN"></span></div>
-        <div class="tblwrap"><table class="acc"><thead><tr><th>Account</th><th>Status</th><th>Joined</th><th>Last active</th><th class="r">Plots</th><th class="r">Storage</th><th class="r">Actions, 30 days</th><th>Sign-in</th></tr></thead><tbody id="accRows"></tbody></table></div>
+        <div class="acct-h"><h2>Accounts</h2><input class="search" id="q" type="search" placeholder="Search by name or email" aria-label="Search accounts by name or email"><div class="seg" id="accConf" role="group" aria-label="Show accounts by email confirmation"><button type="button" data-v="all" aria-pressed="true">All <span class="n"></span></button><button type="button" data-v="yes" aria-pressed="false">Confirmed <span class="n"></span></button><button type="button" data-v="no" aria-pressed="false">Not confirmed <span class="n"></span></button></div><span class="sp"></span><span class="note" id="accN"></span></div>
+        <div class="tblwrap"><table class="acc"><thead><tr><th>Account</th><th>Status</th><th>Email</th><th>Joined</th><th>Last active</th><th class="r">Plots</th><th class="r">Storage</th><th class="r">Actions, 30 days</th><th>Sign-in</th></tr></thead><tbody id="accRows"></tbody></table></div>
         <div class="pager"><button class="btn" id="prev" type="button">Previous</button><span id="pageInfo"></span><button class="btn" id="next" type="button">Next</button></div>
       </section>
 
@@ -392,7 +395,7 @@ const ICON={good:'<path d="M3.5 8.4 6.6 11.4 12.5 4.8" fill="none" stroke="curre
   quiet:'<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 5v3.2l2 1.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'};
 const pill=(kind,label,color)=>{ const p=el('span','pill'); p.style.color=color; p.innerHTML=`<svg viewBox="0 0 16 16" aria-hidden="true">${ICON[kind]}</svg>`; p.append(document.createTextNode(label)); return p; };
 
-let sb=null, user=null, days=30, page=0, q='', qT=0, data={};
+let sb=null, user=null, days=30, page=0, q='', qT=0, data={}, conf='all', accAll=[];
 const PAGE=25;
 
 function gate(text,bad){ $('#app').hidden=true; $('#gate').hidden=false; $('#gateForm').hidden=false; $('#mfaForm').hidden=true; if(text!=null){ $('#gateText').textContent=text; } $('#gateMsg').textContent=''; $('#gateMsg').classList.toggle('bad',!!bad); }
@@ -443,8 +446,10 @@ $('#out').onclick=async()=>{ await sb.auth.signOut(); gate('Signed out.'); };
 document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{ days=+b.dataset.days; document.querySelectorAll('[data-days]').forEach(x=>x.setAttribute('aria-pressed',x===b)); load(); });
 $('#refresh').onclick=()=>load();
 $('#q').addEventListener('input',e=>{ clearTimeout(qT); qT=setTimeout(()=>{ q=e.target.value.trim(); page=0; loadAccounts(); },250); });
-$('#prev').onclick=()=>{ if(page>0){ page--; loadAccounts(); } };
-$('#next').onclick=()=>{ if((page+1)*PAGE<(data.accounts&&data.accounts.total||0)){ page++; loadAccounts(); } };
+$('#prev').onclick=()=>{ if(page>0){ page--; renderAccounts(); } };
+$('#next').onclick=()=>{ if((page+1)*PAGE<(data.accounts&&data.accounts.total||0)){ page++; renderAccounts(); } };
+$('#accConf').addEventListener('click',e=>{ const b=e.target.closest('button[data-v]'); if(!b) return; setConf(b.dataset.v); });
+function setConf(v){ conf=v; page=0; $('#accConf').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v===v))); renderAccounts(); }
 
 async function rpc(fn,args){ const {data:d,error}=await sb.rpc(fn,args||{}); if(error) throw error; return d; }
 /* bugs and ideas people sent from What's new */
@@ -514,7 +519,9 @@ async function load(){ const m=$('#main'); m.classList.add('loading');
     $('#stamp').textContent='Updated '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }
   catch(err){ $('#stamp').textContent='Couldn’t load: '+(err.message||err); }
   m.classList.remove('loading'); }
-async function loadAccounts(){ try{ data.accounts=await rpc('admin_accounts',{q,lim:PAGE,off:page*PAGE}); renderAccounts(data.accounts); }catch(err){ $('#accN').textContent='Couldn’t load accounts'; } }
+async function loadAccounts(){ try{ const want=q; let off=0, rows=[], total=0;
+    do{ const a=await rpc('admin_accounts',{q:want,lim:200,off}); total=a.total||0; const r=a.rows||[]; rows=rows.concat(r); off+=200; if(!r.length) break; }while(off<total&&off<10000);
+    if(want!==q) return; accAll=rows; renderAccounts(); }catch(err){ $('#accN').textContent='Couldn’t load accounts'; } }
 
 function renderKpis(o){
   $('#kAcc').textContent=fmt(o.accounts);
@@ -604,20 +611,28 @@ function renderStatus(s){ const m=$('#meters'); m.textContent='';
   [['Database',s.db_bytes,s.db_limit],['Photo & audio storage',s.storage_bytes,s.storage_limit]].forEach(([n,v,lim])=>{ const p=Math.min(100,v/lim*100), [k,lbl,c]=level(p);
     const d=el('div','meter'), row=el('div','row'), a=el('div'); a.append(el('b',null,n+' '),pill(k,lbl,css(c))); row.append(a,el('span',null,`${bytes(v)} of ${bytes(lim)} · ${p<1&&p>0?'<1':Math.round(p)}%`));
     const t=el('div','t'), i=el('i'); i.style.width=Math.max(p,.8)+'%'; i.style.background=css(c); t.append(i); d.append(row,t); m.append(d); });
-  const f=$('#facts'); f.textContent=''; [['Last sign-in',ago(s.last_signin)],['Last edit synced',ago(s.last_edit)],['Unconfirmed accounts',fmt(s.unconfirmed)],['People hit by errors',fmt(s.errors_users_24h)]].forEach(([a,b])=>{ const d=el('div'); d.append(el('b',null,b),document.createTextNode(a)); f.append(d); });
+  const f=$('#facts'); f.textContent=''; [['Last sign-in',ago(s.last_signin)],['Last edit synced',ago(s.last_edit)],['Unconfirmed accounts',fmt(s.unconfirmed)],['People hit by errors',fmt(s.errors_users_24h)]].forEach(([a,b])=>{ const un=a==='Unconfirmed accounts'&&+s.unconfirmed>0; const d=el(un?'button':'div',un?'fact':null); d.append(el('b',null,b),document.createTextNode(a)); if(un){ d.type='button'; d.title='Show the accounts that haven’t confirmed their email'; d.onclick=()=>{ $('#q').value=''; if(q){ q=''; setConf('no'); loadAccounts(); } else setConf('no'); $('#accRows').closest('section').scrollIntoView({behavior:'smooth',block:'start'}); }; } f.append(d); });
   const errs=(s.client_errors_24h||0)+(s.sync_errors_24h||0), ep=$('#errPill'); ep.textContent='';
   ep.append(errs?pill(errs>20?'critical':'warning',`${fmt(s.client_errors_24h)} app errors, ${fmt(s.sync_errors_24h)} sync errors in 24 h`,css(errs>20?'--critical':'--serious')):pill('good','No errors reported in the last 24 hours',css('--good')));
   const ul=$('#errs'); ul.textContent=''; (s.recent_errors||[]).forEach(e=>{ const li=el('li'); li.append(el('time',null,ago(e.at)),el('code',null,(e.name==='sync_error'?'Sync: ':'App: ')+((e.meta&&e.meta.m)||'(no message)'))); ul.append(li); }); ul.hidden=!ul.children.length; }
 
 function status(last){ const d=(Date.now()-new Date(last))/864e5; return d<=7?['good','Active','--good']:d<=30?['quiet','Quiet','--muted']:['critical','Churned','--critical']; }
-function renderAccounts(a){ const tb=$('#accRows'); tb.textContent=''; const rows=a&&a.rows||[];
-  $('#accN').textContent=q?`${fmt(a.total)} matching`:`${fmt(a.total)} accounts`;
-  if(!rows.length){ const tr=el('tr'), td=el('td',null,q?'No accounts match that search':'No accounts yet'); td.colSpan=8; td.style.color=css('--muted'); td.style.textAlign='center'; td.style.padding='24px'; tr.append(td); tb.append(tr); }
-  rows.forEach(r=>{ const tr=el('tr'), e=el('td','e'); if(r.name){ e.append(el('span','who',r.name),el('span','mail',r.email||'(no email)')); } else e.append(document.createTextNode(r.email||'(no email)')); if(r.role) e.append(el('span','role',(ABOUT.role[r.role]||r.role)+(r.crew?' · '+({solo:'works solo','2-5':'crew of 2–5','6-20':'crew of 6–20','20+':'crew of 20+'}[r.crew]||r.crew):''))); if(r.is_admin) e.append(el('span','adm','ADMIN')); if(!r.confirmed) e.append(el('small',null,'Email not confirmed yet'));
+function renderAccounts(){ const tb=$('#accRows'); tb.textContent='';
+  const nYes=accAll.filter(r=>r.confirmed).length, nNo=accAll.length-nYes;
+  [['all',accAll.length],['yes',nYes],['no',nNo]].forEach(([v,n])=>{ const b=$('#accConf').querySelector(`[data-v="${v}"] .n`); if(b) b.textContent=fmt(n); });
+  const list=conf==='yes'?accAll.filter(r=>r.confirmed):conf==='no'?accAll.filter(r=>!r.confirmed):accAll;
+  const a={total:list.length}; data.accounts=a; if(page*PAGE>=a.total&&page>0) page=Math.max(0,Math.ceil(a.total/PAGE)-1);
+  const rows=list.slice(page*PAGE,(page+1)*PAGE);
+  const what=conf==='yes'?' confirmed':conf==='no'?' not confirmed':'';
+  $('#accN').textContent=q?`${fmt(a.total)}${what} matching`:`${fmt(a.total)}${what} ${a.total===1?'account':'accounts'}`;
+  if(!rows.length){ const tr=el('tr'), td=el('td',null,conf==='no'&&!q?'Everyone has confirmed their email':conf==='yes'&&!q?'No confirmed accounts yet':q?'No accounts match that search':'No accounts yet'); td.colSpan=9; td.style.color=css('--muted'); td.style.textAlign='center'; td.style.padding='24px'; tr.append(td); tb.append(tr); }
+  rows.forEach(r=>{ const tr=el('tr'), e=el('td','e'); if(r.name){ e.append(el('span','who',r.name),el('span','mail',r.email||'(no email)')); } else e.append(document.createTextNode(r.email||'(no email)')); if(r.role) e.append(el('span','role',(ABOUT.role[r.role]||r.role)+(r.crew?' · '+({solo:'works solo','2-5':'crew of 2–5','6-20':'crew of 6–20','20+':'crew of 20+'}[r.crew]||r.crew):''))); if(r.is_admin) e.append(el('span','adm','ADMIN'));
+    if(!r.confirmed) tr.classList.add('unconf');
+    const cf=el('td'); cf.append(r.confirmed?pill('good','Confirmed',css('--good')):pill('warning','Not confirmed',css('--serious'))); cf.title=r.confirmed?'The email address is confirmed':'Signed up but hasn’t clicked the link in the confirmation email yet';
     const [k,l,c]=status(r.last_active), st=el('td'); st.append(pill(k,l,css(c)));
     const lj=el('td',null,dShort(r.created_at)); lj.title=new Date(r.created_at).toLocaleString('en-GB');
     const la=el('td',null,ago(r.last_active)); la.title=r.last_active?new Date(r.last_active).toLocaleString('en-GB'):'';
-    tr.append(e,st,lj,la,el('td','r',fmt(r.plots)),el('td','r',bytes(r.storage_bytes)),el('td','r',fmt(r.events_30d)),el('td',null,{email:'Email',google:'Google',azure:'Microsoft',apple:'Apple'}[r.provider]||r.provider)); tb.append(tr); });
+    tr.append(e,st,cf,lj,la,el('td','r',fmt(r.plots)),el('td','r',bytes(r.storage_bytes)),el('td','r',fmt(r.events_30d)),el('td',null,{email:'Email',google:'Google',azure:'Microsoft',apple:'Apple'}[r.provider]||r.provider)); tb.append(tr); });
   const from=a.total?page*PAGE+1:0, to=Math.min(a.total,(page+1)*PAGE); $('#pageInfo').textContent=a.total?`${from}–${to} of ${fmt(a.total)}`:'';
   $('#prev').disabled=page===0; $('#next').disabled=to>=a.total; }
 
